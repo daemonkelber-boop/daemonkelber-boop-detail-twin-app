@@ -26,11 +26,13 @@ def _z():
 
 
 @lru_cache(maxsize=None)
-def poly_shaft(sides: int, af_bot: float, af_top: float, t: float, length: float):
-    """Hollow tapered polygonal shaft (pole). Axis on local Z from 0 (bottom, across flats
-    af_bot) to `length` (top, af_top). Wall t normal to the flats. A flat faces +X and +Y."""
-    out = loft([_poly(af_bot / 2, sides), Plane.XY.offset(length) * _poly(af_top / 2, sides)])
-    inn = loft([_poly(af_bot / 2 - t, sides), Plane.XY.offset(length) * _poly(af_top / 2 - t, sides)])
+def poly_shaft(sides: int, af_bot: float, af_top: float, t: float, length: float, flat_on_x: bool = True):
+    """Hollow tapered polygonal shaft (pole or arm). Axis on local Z from 0 (across flats
+    af_bot) to `length` (af_top). Wall t normal to the flats. flat_on_x: a flat faces +X
+    (and +Y for 4/8/12 sides); otherwise a corner does."""
+    f = flat_on_x
+    out = loft([_poly(af_bot / 2, sides, f), Plane.XY.offset(length) * _poly(af_top / 2, sides, f)])
+    inn = loft([_poly(af_bot / 2 - t, sides, f), Plane.XY.offset(length) * _poly(af_top / 2 - t, sides, f)])
     return out - inn
 
 

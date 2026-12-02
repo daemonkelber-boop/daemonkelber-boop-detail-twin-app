@@ -60,8 +60,8 @@ def apply() -> None:
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {{ {css_vars()} }}
-html, body, [class*="st-"], .stMarkdown, button, input, textarea, select {{
-  font-family: "Nunito", "Segoe UI", system-ui, sans-serif; }}
+html, body, .stApp {{ font-family: "Nunito", "Segoe UI", system-ui, sans-serif; }}
+[data-testid="stIconMaterial"], [class*="material-symbols"] {{ font-family: "Material Symbols Rounded" !important; }}
 code, .mono {{ font-family: "Roboto Mono", ui-monospace, Consolas, monospace; }}
 header[data-testid="stHeader"] {{ background: var(--ds-bg-nav); border-bottom: 1px solid var(--ds-nav-border); }}
 header[data-testid="stHeader"] * {{ color: var(--ds-nav-text); }}

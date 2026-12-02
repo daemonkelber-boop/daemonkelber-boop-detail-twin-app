@@ -45,23 +45,34 @@ def _to_json(spec: dict) -> str:
 
 
 # ---------------------------------------------------------------- sidebar: pick a detail
+POLE_KEYS = [d.key for d in DETAILS if d.group == "Pole arm connections"]
+SAMPLE_KEYS = [d.key for d in DETAILS if d.group != "Pole arm connections"]
+NONE = "—"
+
+
+def _pick_pole():
+    """Choosing a bracket detail closes any sample the user had open."""
+    st.session_state["sample"] = NONE
+
+
 with st.sidebar:
     st.markdown("### Detail Twin")
     st.caption("Exact solids → measured checks, 3D, STEP and IFC")
-    groups = {}
-    for d in DETAILS:
-        groups.setdefault(d.group, []).append(d)
-    keys = [d.key for d in DETAILS]
-    sel = st.radio("Detail", keys, format_func=lambda k: BY_KEY[k].label, key="detail",
-                   captions=[BY_KEY[k].group for k in keys])
+    pole_sel = st.radio("Arm connection", POLE_KEYS, format_func=lambda k: BY_KEY[k].label, key="pole_detail",
+                        on_change=_pick_pole)
+    with st.expander("detail-twin samples", expanded=st.session_state.get("sample", NONE) != NONE):
+        st.caption("The five sample details of the detail-twin repository, and its published sheet.")
+        sample_sel = st.selectbox("Sample", [NONE] + SAMPLE_KEYS + ["sheet"], key="sample",
+                                  format_func=lambda k: (k if k == NONE else "Published sample sheet (reference)"
+                                                         if k == "sheet" else BY_KEY[k].label))
     st.divider()
-    page = st.radio("View", ["Detail", "Sample sheet (reference)"], key="page", horizontal=False)
     st.caption("Style A – Dark Engineering (dark mode).")
 
+page = "Sample sheet" if sample_sel == "sheet" else "Detail"
+sel = sample_sel if sample_sel not in (NONE, "sheet") else pole_sel
 d = BY_KEY[sel]
-
 # ---------------------------------------------------------------- sample sheet page
-if page.startswith("Sample sheet"):
+if page == "Sample sheet":
     style_a.header("Detail Twin · reference", "Published detail sheet",
                    "The five detail-twin sample details on a 42 x 30 in. sheet, as published. "
                    "Not rebuilt from edits made in this app.")

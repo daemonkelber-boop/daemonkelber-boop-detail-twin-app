@@ -16,24 +16,26 @@ from build123d import Box, Pos
 from detailtwin.catalog import BOLT
 from detailtwin.core import Assembly, fmt_in, frame, min_distance
 from detailtwin.parts import drill, hex_bolt, hex_nut, plate, round_rod
-from pole.arm_connection import ArmConnInput, ceil_to, connection_geometry, d_af_min
-from pole.parts import bent_bracket, bolt_key, poly_shaft, poly_tube
+from pole.arm_connection import DEFAULT_CLEARANCE, ArmConnInput, ceil_to, connection_geometry, d_af_min
+from pole.parts import bent_bracket, bolt_key, poly_shaft
 
 SRC = "Typed from the Arm Connection Design Mathcad sheet (job inputs), not from a design in this app"
 
-#: 001_3.5ft_SW (bent, v2.0.2): 6 in 8F arm, 0.625 in Hot-bent bracket, 2 in vang reduction
+#: 001_3.5ft_SW (bent, v2.0.2): 6 in to 5.5 in 8F arm, 3.5 ft long, 0.625 in Hot-bent bracket.
+#: The sheet uses a 2 in vang reduction; the app default is 0 (enter it when the job uses one).
 SPEC_BENT = dict(
     bracket="Bent", pole_af=14.1262, pole_t=0.1875, taper=0.25238, seg_len=48.0, sides=12,
-    arm_af=6.0, arm_flats=8, orientation="F-F", arm_t=0.1875, arm_shown=24.0,
-    t_brkt=0.625, bend="Hot", vang_red=2.0, t_legs=0.0, t_face=0.0,
-    d_bolt=0.75, n_bolts=2, sp=4.0, hole=0.8125, clearance=1.0, clr_vang=3.0, two_sided=False)
+    arm_af=6.0, arm_af_tip=5.5, arm_len=42.0, arm_flats=8, orientation="F-F", arm_t=0.1875,
+    t_brkt=0.625, bend="Hot", vang_red=0.0, t_legs=0.0, t_face=0.0,
+    d_bolt=0.75, n_bolts=2, sp=4.0, hole=0.8125, clr_vang=3.0, two_sided=False)
 
-#: 3-piece sample of 3PIECE_BRKT v1.0.6: 22 in 8F arm, 1 in legs, 1.75 in face, six 1-1/2 in bolts
+#: 3-piece sample of 3PIECE_BRKT v1.0.6: 22 in to 12 in 8F arm, 17 ft long, 1 in legs,
+#: 1.75 in face, six 1-1/2 in bolts
 SPEC_3PC = dict(
     bracket="3-piece", pole_af=35.8206, pole_t=0.625, taper=0.37241, seg_len=72.0, sides=12,
-    arm_af=22.0, arm_flats=8, orientation="F-F", arm_t=0.375, arm_shown=36.0,
+    arm_af=22.0, arm_af_tip=12.0, arm_len=204.0, arm_flats=8, orientation="F-F", arm_t=0.375,
     t_brkt=0.0, bend="Hot", vang_red=0.0, t_legs=1.0, t_face=1.75,
-    d_bolt=1.5, n_bolts=6, sp=4.0, hole=1.5625, clearance=1.5, clr_vang=3.0, two_sided=False)
+    d_bolt=1.5, n_bolts=6, sp=4.0, hole=1.5625, clr_vang=3.0, two_sided=False)
 
 SPEC = dict(SPEC_BENT)
 
@@ -42,14 +44,15 @@ HELP = {
     "pole_af": "Pole across flats at the arm centreline (in)",
     "pole_t": "Pole wall at the arm (in); in a slip-joint lap use both walls + half the lap clearance",
     "taper": "Pole taper (in/ft), drawing only", "seg_len": "Pole length shown (in)",
-    "sides": "Pole flats", "arm_af": "Arm base across flats (in)", "arm_flats": "Arm flats",
-    "orientation": "F-F or P-P", "arm_t": "Arm wall (in)", "arm_shown": "Arm length shown (in)",
+    "sides": "Pole flats", "arm_af": "Arm across flats at the base, at the bracket face (in)",
+    "arm_af_tip": "Arm across flats at the tip (in), drawing only", "arm_flats": "Arm flats",
+    "orientation": "F-F or P-P", "arm_t": "Arm wall (in)",
+    "arm_len": "Arm length, bracket face to tip (in), drawing only; the arm is drawn level (rise not modelled)",
     "t_brkt": "Bent bracket plate = vang thickness (in)", "bend": "Hot, Cold or 3T",
     "vang_red": "Bent only: vang width reduction, arm welds on the radius (in)",
     "t_legs": "3-piece legs = vang thickness (in)", "t_face": "3-piece face plate (in)",
     "d_bolt": "Bolt diameter (in)", "n_bolts": "Bolts per vang", "sp": "Bolt spacing (in)",
     "hole": "Bolt hole diameter (in) - input, not checked against a code",
-    "clearance": "c, vang to pole wall per side (in): sheets use 1.0 bent / 1.5 3-piece",
     "clr_vang": "Pole face to first bolt centreline (in), sheet value 3",
     "two_sided": "Vangs through both sides with a second bracket and arm at 180 deg",
 }
@@ -57,11 +60,12 @@ HELP = {
 
 LABELS = {
     "pole_af": "Pole AF at arm (in)", "pole_t": "Pole wall (in)", "taper": "Taper (in/ft)",
-    "seg_len": "Pole shown (in)", "sides": "Pole flats", "arm_af": "Arm AF (in)", "arm_flats": "Arm flats",
-    "orientation": "Arm orientation", "arm_t": "Arm wall (in)", "arm_shown": "Arm shown (in)",
+    "seg_len": "Pole shown (in)", "sides": "Pole flats", "arm_af": "Arm AF at base (in)",
+    "arm_af_tip": "Arm AF at tip (in)", "arm_len": "Arm length (in)", "arm_flats": "Arm flats",
+    "orientation": "Arm orientation", "arm_t": "Arm wall (in)",
     "t_brkt": "Bracket plate (in)", "bend": "Bend", "vang_red": "Vang reduction (in)",
     "t_legs": "Legs (in)", "t_face": "Face plate (in)", "d_bolt": "Bolt dia (in)", "n_bolts": "Bolts per vang",
-    "sp": "Bolt spacing (in)", "hole": "Hole dia (in)", "clearance": "Clearance c (in)",
+    "sp": "Bolt spacing (in)", "hole": "Hole dia (in)",
     "clr_vang": "Pole face to bolt (in)", "two_sided": "Two-sided (vangs through)",
 }
 BENT_ONLY = ("t_brkt", "bend", "vang_red")
@@ -72,7 +76,8 @@ def _inputs(s) -> ArmConnInput:
     return ArmConnInput(label="arm", from_top=0.0, bracket=s["bracket"], d_arm_af=s["arm_af"],
                         arm_flats=int(s["arm_flats"]), orientation=s["orientation"], t_arm=s["arm_t"],
                         t_brkt=s["t_brkt"], bend=s["bend"], vang_red=s["vang_red"], t_legs=s["t_legs"],
-                        t_face=s["t_face"], clearance=s["clearance"], d_bolt=s["d_bolt"],
+                        t_face=s["t_face"], clearance=s.get("clearance", DEFAULT_CLEARANCE[s["bracket"]]),
+                        d_bolt=s["d_bolt"],
                         n_bolts=int(s["n_bolts"]), sp=s["sp"])
 
 
@@ -89,7 +94,7 @@ def build(spec: dict | None = None) -> Assembly:
     if g.h_vang is None:
         raise ValueError("Bolt diameter, bolts per vang and spacing are needed for the vang height.")
     bent = s["bracket"] == "Bent"
-    D, tp, c = s["pole_af"], s["pole_t"], s["clearance"]
+    D, tp, c = s["pole_af"], s["pole_t"], inp.c
     tv, wv, h = g.t_vang, g.w_vang_outer, g.h_vang
     le, l2b = g.L_e, g.L_brkt_2B
     t_face = s["t_brkt"] if bent else s["t_face"]
@@ -98,7 +103,7 @@ def build(spec: dict | None = None) -> Assembly:
 
     kind = "bent bracket" if bent else "3-piece bracket"
     a = Assembly(f"arm_conn_{'bent' if bent else '3pc'}", f"Arm connection, {kind}",
-                 f"{fmt_in(s['arm_af'])} {int(s['arm_flats'])}F arm on a {int(s['sides'])}-sided pole "
+                 f"{fmt_in(s['arm_af'])} to {fmt_in(s['arm_af_tip'])} {int(s['arm_flats'])}F arm on a {int(s['sides'])}-sided pole "
                  f"{fmt_in(D)} across flats, thru-vangs {fmt_in(tv)} x {fmt_in(wv)} out-to-out")
 
     # ---- pole segment, slots cut where the vangs pass -------------------------------
@@ -180,14 +185,17 @@ def build(spec: dict | None = None) -> Assembly:
                        SRC, explode=(sgn * 14, 0, 0), ifc="IfcPlate", steel=True)
             brackets.append(br)
             x_out = xi + s["t_face"]
-        # arm shaft, F-F: a flat faces the vangs (world +/-Y)
-        tube = poly_tube(int(s["arm_flats"]), s["arm_af"], s["arm_t"], s["arm_shown"],
-                         flat_on_x=(s["orientation"] == "F-F"))
+        # arm shaft, tapered base -> tip, drawn level; F-F: a flat faces the vangs (world +/-Y)
+        if s["arm_af_tip"] > s["arm_af"] + 1e-9 or s["arm_af_tip"] <= 2 * s["arm_t"]:
+            raise ValueError("Arm tip across flats must be no larger than the base and more than twice the wall.")
+        tube = poly_shaft(int(s["arm_flats"]), s["arm_af"], s["arm_af_tip"], s["arm_t"], s["arm_len"],
+                          flat_on_x=(s["orientation"] == "F-F"))
         arms.append(a.add("A1" + tag, f"Arm shaft, {int(s['arm_flats'])}F", "steel", "arm", tube,
                           frame((sgn * x_out, 0, 0), (0, sgn, 0), rot_x),
-                          {"Across flats": fmt_in(s["arm_af"]), "Wall": fmt_in(s["arm_t"]),
-                           "Orientation": s["orientation"], "Length shown": fmt_in(s["arm_shown"])},
-                          SRC, explode=(sgn * 22, 0, 0), ifc="IfcMember", steel=True, length=s["arm_shown"]))
+                          {"Across flats at base": fmt_in(s["arm_af"]), "Across flats at tip": fmt_in(s["arm_af_tip"]),
+                           "Wall": fmt_in(s["arm_t"]), "Orientation": s["orientation"],
+                           "Length": fmt_in(s["arm_len"])},
+                          SRC, explode=(sgn * 22, 0, 0), ifc="IfcMember", steel=True, length=s["arm_len"]))
         # bolts through bracket legs and vangs, head on +Y, nut on -Y
         key = bolt_key(s["d_bolt"])
         y_out = g.w_brkt_outer / 2
@@ -231,7 +239,9 @@ def build(spec: dict | None = None) -> Assembly:
     for br, arm in zip(brackets, arms):
         seat = min_distance(br.world, arm.world)
         a.check("Arm seated on the bracket face", f"{seat:.4f} in.", "0", seat < 1e-6)
-    arm_w = arms[0].world.bounding_box().size.Y
+    # arm width at the bracket face (base), measured on a thin slice of the arm
+    xa = x_out if not s["two_sided"] else abs(x_out)
+    arm_w = (arms[0].world & (Pos(xa + 0.01, 0, 0) * Box(0.02, 4 * s["arm_af"], 4 * s["arm_af"]))).bounding_box().size.Y
     if bent:
         flat = g.w_brkt_outer - 2 * (g.rad_brkt + s["t_brkt"])
         need_w = arm_w + 2 * s["arm_t"]
@@ -264,7 +274,8 @@ def build(spec: dict | None = None) -> Assembly:
     a.dim((bolt_x, -g.w_brkt_outer / 2, -h / 2), (bolt_x, g.w_brkt_outer / 2, -h / 2), (6, 0, 0))
     a.notes = [
         "Geometry only. Sizes follow the Arm Connection Design Mathcad sheets; nothing is designed for load.",
-        "Welds (vang to pole, arm to bracket, 3-piece legs to face) are not modelled.",
+        "Welds (vang to pole, arm to bracket, 3-piece legs to face) are not modelled. The arm is drawn level.",
+        f"Clearance c = {c:g} in. for a {s['bracket'].lower()} bracket (Mathcad sheet value).",
         f"Width rule: pole AF >= w_vang_outer + 2 (t_pole + c) = {need:.4f} in. against {D:.4f} in.",
     ] + g.notes
     a.view = {"dir": [1.0, -1.3, 0.7], "section": {"axis": "z", "pos": 0.0}}

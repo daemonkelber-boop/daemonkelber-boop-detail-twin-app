@@ -19,8 +19,11 @@ def test_bent_matches_001_sheet_and_fails_narrow_pole():
     d = {x.key: x for x in DETAILS}["bent"]
     r = engine.build(d, engine.default_spec(d))
     fit = next(c for c in r["checks"] if c["what"].startswith("Thru-vang width"))
-    assert "needs 8.7500" in fit["model"]                 # 001_3.5ft_SW sheet: 8.75 in
-    s = dict(engine.default_spec(d), pole_af=8.5)
+    assert "needs 10.7500" in fit["model"]                # default: no vang reduction
+    r = engine.build(d, dict(engine.default_spec(d), vang_red=2.0))
+    fit = next(c for c in r["checks"] if c["what"].startswith("Thru-vang width"))
+    assert "needs 8.7500" in fit["model"]                 # 001_3.5ft_SW sheet (2 in reduction): 8.75 in
+    s = dict(engine.default_spec(d), pole_af=10.5)
     r = engine.build(d, s)
     fit = next(c for c in r["checks"] if c["what"].startswith("Thru-vang width"))
     assert fit["ok"] is False
@@ -39,3 +42,30 @@ def test_viewer_page_is_self_contained():
     page = engine.viewer_html([r["payload"]])
     assert "cdn.jsdelivr.net" not in page and "OrbitControls" in page
     assert "cdn.jsdelivr.net" not in engine.sample_sheet_html()
+
+
+def test_defaults_clearance_and_reduction():
+    by = {x.key: x for x in DETAILS}
+    for k, c in (("bent", "1 in."), ("three_piece", "1.5 in.")):
+        spec = engine.default_spec(by[k])
+        assert "clearance" not in spec and spec["vang_red"] == 0.0
+        assert "arm_af_tip" in spec and "arm_len" in spec
+        r = engine.build(by[k], spec)
+        fit = next(c_ for c_ in r["checks"] if c_["what"].startswith("Thru-vang width"))
+        assert f"c = {c.split()[0]} in." in fit["ref"]
+
+
+def test_arm_tapers_to_tip():
+    """3-piece sample: 22 in AF at the bracket face to 12 in AF at the tip, 17 ft long."""
+    from build123d import Box, Pos
+
+    import pole.connection_case as cc
+    a = cc.build(cc.SPEC_3PC)
+    arm = next(it for it in a.items if it.mark == "A1").world
+    bb = arm.bounding_box()
+    assert abs(bb.size.X - 204.0) < 1e-3
+
+    def width_at(x):
+        return (arm & (Pos(x, 0, 0) * Box(0.02, 60, 60))).bounding_box().size.Y
+    assert abs(width_at(bb.min.X + 0.02) - 22.0) < 0.01
+    assert abs(width_at(bb.max.X - 0.02) - 12.0) < 0.01

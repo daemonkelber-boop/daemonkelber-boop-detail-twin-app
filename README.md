@@ -11,15 +11,18 @@ three.js). Style: **Style A – Dark Engineering**.
 
 | Group | Detail | Source |
 |---|---|---|
-| Pole arm connections | Bent bracket (thru-vangs, U bracket, arm, bolts) | Sizes and width chain per Arm Connection Design v2.0.2 (sample: 001_3.5ft_SW) |
+| Pole arm connections | Bent bracket (thru-vangs, U bracket, arm, bolts) | Sizes and width chain per Arm Connection Design v2.0.2 (sample: 001_3.5ft_SW, entered with vang reduction 0) |
 | Pole arm connections | 3-piece bracket (thru-vangs, legs, face plate, arm, bolts) | Per 3PIECE_BRKT v1.0.6 (its sample) |
-| detail-twin samples | Shear tab, coped beam to girder, footing and pedestal, wood hold-down, one-bay frame | Unchanged from detail-twin |
+| detail-twin samples | Shear tab, coped beam to girder, footing and pedestal, wood hold-down, one-bay frame, and the published sheet | Unchanged from detail-twin; in the sidebar's collapsed "detail-twin samples" dropdown |
 
 The pole details build a 12-sided tapered pole segment with the vang slots, the vangs, the bracket,
-the arm shaft (F-F or P-P) and the bolts, one-sided or two-sided. Checks measured on the solids:
+the arm shaft tapered from its base to its tip AF over the arm length (F-F or P-P, drawn level), and
+the bolts, one-sided or two-sided. The clearance c is not an input: 1.0 in. for a bent bracket and
+1.5 in. for a 3-piece bracket (Mathcad sheet values). The vang reduction defaults to 0.
+Checks measured on the solids:
 
 - **Thru-vang width fit**: clear gap vang-to-pole-wall each side ≥ c, i.e.
-  `pole AF ≥ w_vang_outer + 2 (t_pole + c)` (the Mathcad rule; c = 1.0 in bent, 1.5 in 3-piece)
+  `pole AF ≥ w_vang_outer + 2 (t_pole + c)` (the Mathcad rule)
 - Bracket-to-vang fit-up gap (1/16 in.), arm seated on the bracket face, arm and weld on the
   flat of a bent bracket (or within a 3-piece face), top edge distance, interference of every pair
 
