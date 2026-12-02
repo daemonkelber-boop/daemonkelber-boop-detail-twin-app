@@ -38,15 +38,13 @@ TOKENS = {
 }
 
 
+MODE_KEY = "ds_light"     # session toggle: True = light mode, default dark (Style A's default)
+
+
 def mode() -> str:
-    """'dark' or 'light' from the configured theme (.streamlit/config.toml).
-    st.context.theme.type is not used: it reports the OS colour scheme, not the
-    app's active custom theme, so cards would come out light on a dark page."""
-    try:
-        t = st.get_option("theme.base")
-        return t if t in TOKENS else "dark"
-    except Exception:
-        return "dark"
+    """'dark' or 'light', from the app's own switch (st.session_state[MODE_KEY]).
+    st.context.theme.type is not used: it reports the OS colour scheme, not the app's mode."""
+    return "light" if st.session_state.get(MODE_KEY, False) else "dark"
 
 
 def css_vars(m: str | None = None) -> str:
@@ -101,7 +99,65 @@ div[data-baseweb="tab-highlight"] {{ background-color: var(--ds-success); }}
 .ds-checks td.m {{ font-family: "Roboto Mono", monospace; font-size: 12.5px; color: var(--ds-text-secondary); }}
 .ds-checks td.n {{ color: var(--ds-text-muted); font-size: 12px; }}
 @media (max-width: 800px) {{ .ds-stats {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
+.ds-checks td.r {{ text-align: right; font-variant-numeric: tabular-nums; }}
+{_light_overrides() if mode() == "light" else ""}
 </style>""", unsafe_allow_html=True)
+
+
+def _light_overrides() -> str:
+    """Streamlit is configured dark; in light mode these rules repaint its parts with the
+    Style A light tokens (same token names, so the rest of the CSS is unchanged)."""
+    return """
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stBottom"] > div {
+  background: var(--ds-bg-page) !important; color: var(--ds-text-primary) !important; }
+[data-testid="stSidebar"], [data-testid="stSidebar"] > div, [data-testid="stSidebarContent"] {
+  background: var(--ds-bg-surface) !important; }
+.stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp span,
+.stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stWidgetLabel"] * {
+  color: var(--ds-text-primary) !important; }
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] *,
+.stApp .ds-sub, .stApp .ds-eyebrow, .stApp .ds-stat .k { color: var(--ds-text-muted) !important; }
+.stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="select"] > div,
+.stApp input, .stApp textarea, .stApp [data-testid="stNumberInputContainer"] {
+  background-color: var(--ds-input-bg) !important; color: var(--ds-text-primary) !important;
+  border-color: var(--ds-border-strong) !important; }
+.stApp [data-testid="stNumberInputStepDown"], .stApp [data-testid="stNumberInputStepUp"] {
+  background: var(--ds-bg-surface-alt) !important; color: var(--ds-text-primary) !important; }
+.stApp svg { color: var(--ds-text-secondary); }
+.stApp [data-testid="stForm"], .stApp [data-testid="stVerticalBlockBorderWrapper"],
+.stApp [data-testid="stExpander"] details { background: var(--ds-bg-surface) !important;
+  border-color: var(--ds-border) !important; }
+.stApp [data-testid="stExpander"] summary { background: var(--ds-bg-surface-alt) !important; }
+.stApp hr { border-color: var(--ds-border) !important; }
+[data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"], [data-baseweb="menu"] {
+  background: var(--ds-bg-surface) !important; }
+[data-baseweb="popover"] li, [data-baseweb="popover"] [role="option"] { color: var(--ds-text-primary) !important; }
+[data-baseweb="popover"] li:hover { background: var(--ds-bg-hover) !important; }
+.stApp .stButton button[kind="primary"] *, .stApp .stFormSubmitButton button[kind="primaryFormSubmit"] * {
+  color: var(--ds-on-primary) !important; }
+.stApp .stButton button[kind="secondary"] *, .stApp .stDownloadButton button *,
+.stApp .stFormSubmitButton button[kind="secondaryFormSubmit"] * { color: var(--ds-on-secondary) !important; }
+.stApp .stFormSubmitButton button[kind="secondaryFormSubmit"] { background: var(--ds-secondary) !important;
+  border-color: var(--ds-secondary) !important; }
+.stApp .ds-badge.ok { color: var(--ds-success-text) !important; }
+.stApp .ds-badge.bad { color: var(--ds-danger-text) !important; }
+.stApp .ds-badge.info { color: var(--ds-info-text) !important; }
+.stApp .ds-stat .v.ok { color: var(--ds-success) !important; }
+.stApp .ds-stat .v.bad { color: var(--ds-danger) !important; }
+.stApp [data-testid="stAlert"] > div { color: var(--ds-text-primary) !important; }
+.stApp [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"], .stApp [data-testid="stExpanderDetails"] {
+  border-color: var(--ds-border) !important; }
+.stApp [data-testid="stSelectbox"] div { background-color: var(--ds-input-bg) !important;
+  border-color: var(--ds-border-strong) !important; }
+.stApp [data-testid="stSelectbox"] [data-testid="stWidgetLabel"],
+.stApp [data-testid="stSelectbox"] [data-testid="stWidgetLabel"] * { background: transparent !important; }
+.stApp label[data-testid="stRadioOption"]:not([data-selected="true"]) > div > div:first-child,
+.stApp [data-testid="stCheckbox"] label:has(input[type="checkbox"]:not([role="switch"]):not(:checked)) > div:not([data-testid]) {
+  background-color: var(--ds-input-bg) !important; border: 1px solid var(--ds-border-strong) !important; }
+[role="listbox"], [data-baseweb="popover"] > div { background: var(--ds-bg-surface) !important; }
+[role="listbox"] [role="option"], [role="listbox"] li { color: var(--ds-text-primary) !important; }
+[role="listbox"] [role="option"]:hover, [role="listbox"] [aria-selected="true"] { background: var(--ds-bg-hover) !important; }
+"""
 
 
 def header(eyebrow: str, title: str, sub: str = "") -> None:
@@ -116,6 +172,19 @@ def stats(items: list[tuple[str, str, str]]) -> None:
     cells = "".join(f'<div class="ds-stat"><div class="k">{html.escape(k)}</div>'
                     f'<div class="v {c}">{html.escape(v)}</div></div>' for k, v, c in items)
     st.markdown(f'<div class="ds-stats">{cells}</div>', unsafe_allow_html=True)
+
+
+def data_table(rows: list[dict], right: tuple = ()) -> None:
+    """Plain table in the Style A look (follows light/dark, unlike st.dataframe's canvas)."""
+    if not rows:
+        return
+    cols = list(rows[0].keys())
+    head = "".join(f'<th style="text-align:{"right" if c in right else "left"}">{html.escape(str(c))}</th>' for c in cols)
+    body = "".join("<tr>" + "".join(
+        f'<td class="{"r m" if c in right else ""}">{html.escape("—" if r.get(c) is None else str(r.get(c)))}</td>'
+        for c in cols) + "</tr>" for r in rows)
+    st.markdown(f'<table class="ds-checks"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>',
+                unsafe_allow_html=True)
 
 
 def checks_table(checks: list[dict]) -> None:

@@ -5,7 +5,7 @@ from, and the app rebuilds the solids, measures the checks on them, and shows th
 (turn, explode, section, x-ray) with STEP and IFC4 downloads in true millimetres.
 
 Built on [detail-twin](https://github.com/dp8l/detail-twin) (build123d / OpenCascade, IfcOpenShell,
-three.js). Style: **Style A – Dark Engineering**.
+three.js). Style: **Style A – Dark Engineering**, dark by default, with a light-mode switch in the sidebar.
 
 ## Details
 
@@ -16,14 +16,16 @@ three.js). Style: **Style A – Dark Engineering**.
 | detail-twin samples | Shear tab, coped beam to girder, footing and pedestal, wood hold-down, one-bay frame, and the published sheet | Unchanged from detail-twin; in the sidebar's collapsed "detail-twin samples" dropdown |
 
 The pole details build a 12-sided tapered pole segment with the vang slots, the vangs, the bracket,
-the arm shaft tapered from its base to its tip AF over the arm length (F-F or P-P, drawn level), and
+the arm shaft tapered from its base to its tip AF and rising by the arm rise over the horizontal arm
+length (F-F or P-P; its end is cut to sit flat on the bracket face; rise and length are dimensioned), and
 the bolts, one-sided or two-sided. The clearance c is not an input: 1.0 in. for a bent bracket and
 1.5 in. for a 3-piece bracket (Mathcad sheet values). The vang reduction defaults to 0.
 Checks measured on the solids:
 
 - **Thru-vang width fit**: clear gap vang-to-pole-wall each side ≥ c, i.e.
   `pole AF ≥ w_vang_outer + 2 (t_pole + c)` (the Mathcad rule)
-- Bracket-to-vang fit-up gap (1/16 in.), arm seated on the bracket face, arm and weld on the
+- Bracket-to-vang fit-up gap (1/16 in.), arm seated on the bracket face, sloped arm footprint within
+  the face height, arm and weld on the
   flat of a bent bracket (or within a 3-piece face), top edge distance, interference of every pair
 
 Bolts 5/8, 3/4 and 7/8 in. come from the detail-twin bolt table; other sizes are drawn as plain

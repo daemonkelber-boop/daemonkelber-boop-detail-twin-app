@@ -25,7 +25,7 @@ SRC = "Typed from the Arm Connection Design Mathcad sheet (job inputs), not from
 #: The sheet uses a 2 in vang reduction; the app default is 0 (enter it when the job uses one).
 SPEC_BENT = dict(
     bracket="Bent", pole_af=14.1262, pole_t=0.1875, taper=0.25238, seg_len=48.0, sides=12,
-    arm_af=6.0, arm_af_tip=5.5, arm_len=42.0, arm_flats=8, orientation="F-F", arm_t=0.1875,
+    arm_af=6.0, arm_af_tip=5.5, arm_len=42.0, arm_rise=6.0, arm_flats=8, orientation="F-F", arm_t=0.1875,
     t_brkt=0.625, bend="Hot", vang_red=0.0, t_legs=0.0, t_face=0.0,
     d_bolt=0.75, n_bolts=2, sp=4.0, hole=0.8125, clr_vang=3.0, two_sided=False)
 
@@ -33,7 +33,7 @@ SPEC_BENT = dict(
 #: 1.75 in face, six 1-1/2 in bolts
 SPEC_3PC = dict(
     bracket="3-piece", pole_af=35.8206, pole_t=0.625, taper=0.37241, seg_len=72.0, sides=12,
-    arm_af=22.0, arm_af_tip=12.0, arm_len=204.0, arm_flats=8, orientation="F-F", arm_t=0.375,
+    arm_af=22.0, arm_af_tip=12.0, arm_len=204.0, arm_rise=12.0, arm_flats=8, orientation="F-F", arm_t=0.375,
     t_brkt=0.0, bend="Hot", vang_red=0.0, t_legs=1.0, t_face=1.75,
     d_bolt=1.5, n_bolts=6, sp=4.0, hole=1.5625, clr_vang=3.0, two_sided=False)
 
@@ -47,7 +47,8 @@ HELP = {
     "sides": "Pole flats", "arm_af": "Arm across flats at the base, at the bracket face (in)",
     "arm_af_tip": "Arm across flats at the tip (in), drawing only", "arm_flats": "Arm flats",
     "orientation": "F-F or P-P", "arm_t": "Arm wall (in)",
-    "arm_len": "Arm length, bracket face to tip (in), drawing only; the arm is drawn level (rise not modelled)",
+    "arm_len": "Arm length, horizontal, bracket face to tip (in), drawing only",
+    "arm_rise": "Arm rise, vertical, arm centreline at the bracket face to the tip (in), drawing only",
     "t_brkt": "Bent bracket plate = vang thickness (in)", "bend": "Hot, Cold or 3T",
     "vang_red": "Bent only: vang width reduction, arm welds on the radius (in)",
     "t_legs": "3-piece legs = vang thickness (in)", "t_face": "3-piece face plate (in)",
@@ -61,7 +62,8 @@ HELP = {
 LABELS = {
     "pole_af": "Pole AF at arm (in)", "pole_t": "Pole wall (in)", "taper": "Taper (in/ft)",
     "seg_len": "Pole shown (in)", "sides": "Pole flats", "arm_af": "Arm AF at base (in)",
-    "arm_af_tip": "Arm AF at tip (in)", "arm_len": "Arm length (in)", "arm_flats": "Arm flats",
+    "arm_af_tip": "Arm AF at tip (in)", "arm_len": "Arm length (in)", "arm_rise": "Arm rise (in)",
+    "arm_flats": "Arm flats",
     "orientation": "Arm orientation", "arm_t": "Arm wall (in)",
     "t_brkt": "Bracket plate (in)", "bend": "Bend", "vang_red": "Vang reduction (in)",
     "t_legs": "Legs (in)", "t_face": "Face plate (in)", "d_bolt": "Bolt dia (in)", "n_bolts": "Bolts per vang",
@@ -185,16 +187,30 @@ def build(spec: dict | None = None) -> Assembly:
                        SRC, explode=(sgn * 14, 0, 0), ifc="IfcPlate", steel=True)
             brackets.append(br)
             x_out = xi + s["t_face"]
-        # arm shaft, tapered base -> tip, drawn level; F-F: a flat faces the vangs (world +/-Y)
+        # arm shaft, tapered base -> tip, rising arm_rise over the horizontal arm_len.
+        # Built along its own axis from behind the face, then trimmed at the bracket face
+        # (the end is cut to sit flat on the vertical face). F-F: a flat faces the vangs (+/-Y).
         if s["arm_af_tip"] > s["arm_af"] + 1e-9 or s["arm_af_tip"] <= 2 * s["arm_t"]:
             raise ValueError("Arm tip across flats must be no larger than the base and more than twice the wall.")
-        tube = poly_shaft(int(s["arm_flats"]), s["arm_af"], s["arm_af_tip"], s["arm_t"], s["arm_len"],
-                          flat_on_x=(s["orientation"] == "F-F"))
-        arms.append(a.add("A1" + tag, f"Arm shaft, {int(s['arm_flats'])}F", "steel", "arm", tube,
-                          frame((sgn * x_out, 0, 0), (0, sgn, 0), rot_x),
+        L_h, rise = s["arm_len"], s["arm_rise"]
+        L_ax = math.hypot(L_h, rise)
+        th = math.atan2(rise, L_h)
+        back = s["arm_af"] * abs(math.tan(th)) + 1.0          # length behind the face, trimmed off
+        rate = (s["arm_af"] - s["arm_af_tip"]) / L_ax
+        ax = (sgn * math.cos(th), 0.0, math.sin(th))
+        org = (sgn * x_out - back * ax[0], 0.0, -back * ax[2])
+        tube = poly_shaft(int(s["arm_flats"]), s["arm_af"] + rate * back, s["arm_af_tip"], s["arm_t"],
+                          L_ax + back, flat_on_x=(s["orientation"] == "F-F"))
+        tube = tube.moved(frame(org, (0, sgn, 0), ax))
+        big = L_h + 4 * s["arm_af"] + abs(rise)
+        keep = Pos(sgn * (x_out + big / 2), 0, rise / 2) * Box(big, 4 * big, 4 * big)
+        tube = tube & keep
+        arms.append(a.add("A1" + tag, f"Arm shaft, {int(s['arm_flats'])}F", "steel", "arm" + tag, tube,
+                          _ident(),
                           {"Across flats at base": fmt_in(s["arm_af"]), "Across flats at tip": fmt_in(s["arm_af_tip"]),
                            "Wall": fmt_in(s["arm_t"]), "Orientation": s["orientation"],
-                           "Length": fmt_in(s["arm_len"])},
+                           "Length (horizontal)": fmt_in(s["arm_len"]), "Rise": fmt_in(rise),
+                           "Slope": f"{math.degrees(th):.2f} deg"},
                           SRC, explode=(sgn * 22, 0, 0), ifc="IfcMember", steel=True, length=s["arm_len"]))
         # bolts through bracket legs and vangs, head on +Y, nut on -Y
         key = bolt_key(s["d_bolt"])
@@ -237,6 +253,12 @@ def build(spec: dict | None = None) -> Assembly:
     a.check("Bracket to vang fit-up gap", f"{fit:.4f} in.", "1/16 in. per side (sheets)",
             abs(fit - 1 / 16) < 1e-4)
     for br, arm in zip(brackets, arms):
+        fh = br.world.bounding_box().size.Z
+        foot = (arm.world & (Pos((1 if arm is arms[0] else -1) * (x_out + 0.01), 0, 0) *
+                             Box(0.02, 4 * s["arm_af"], 4 * s["arm_af"]))).bounding_box().size.Z
+        a.check("Arm footprint within the bracket face height", f"{foot:.4f} in. on a {fh:.4f} in. face",
+                "footprint height at most the face height", foot <= fh + 1e-6,
+                "The sloped arm's cut end is taller than its AF by 1/cos(slope).")
         seat = min_distance(br.world, arm.world)
         a.check("Arm seated on the bracket face", f"{seat:.4f} in.", "0", seat < 1e-6)
     # arm width at the bracket face (base), measured on a thin slice of the arm
@@ -272,9 +294,15 @@ def build(spec: dict | None = None) -> Assembly:
     a.dim((bolt_x, -wv / 2, zt), (bolt_x, wv / 2, zt), (0, 0, 2))
     a.dim((0, -y_out_pole, -h / 2 - 3), (0, y_out_pole, -h / 2 - 3), (0, 0, -3))
     a.dim((bolt_x, -g.w_brkt_outer / 2, -h / 2), (bolt_x, g.w_brkt_outer / 2, -h / 2), (6, 0, 0))
+    # arm rise: from the arm centreline level at the face to the tip centre, at the tip
+    x_tip = x_out + s["arm_len"]
+    if abs(s["arm_rise"]) > 1e-6:
+        a.dim((x_tip, 0, 0), (x_tip, 0, s["arm_rise"]), (s["arm_af_tip"] / 2 + 4, 0, 0))
+    a.dim((x_out, 0, -s["arm_af"] / 2 - 4), (x_tip, 0, -s["arm_af"] / 2 - 4), (0, 0, -3))
     a.notes = [
         "Geometry only. Sizes follow the Arm Connection Design Mathcad sheets; nothing is designed for load.",
-        "Welds (vang to pole, arm to bracket, 3-piece legs to face) are not modelled. The arm is drawn level.",
+        "Welds (vang to pole, arm to bracket, 3-piece legs to face) are not modelled.",
+        "Arm length is horizontal (bracket face to tip) and rise is vertical (PLS-POLE davit convention).",
         f"Clearance c = {c:g} in. for a {s['bracket'].lower()} bracket (Mathcad sheet value).",
         f"Width rule: pole AF >= w_vang_outer + 2 (t_pole + c) = {need:.4f} in. against {D:.4f} in.",
     ] + g.notes

@@ -55,17 +55,40 @@ def test_defaults_clearance_and_reduction():
         assert f"c = {c.split()[0]} in." in fit["ref"]
 
 
+def _af_at(arm, x):
+    from build123d import Box, Pos
+    return (arm & (Pos(x, 0, 0) * Box(0.02, 200, 400))).bounding_box().size.Y
+
+
 def test_arm_tapers_to_tip():
-    """3-piece sample: 22 in AF at the bracket face to 12 in AF at the tip, 17 ft long."""
+    """3-piece sample: 22 in AF at the bracket face to 12 in AF at the tip over a 204 in
+    horizontal length with a 12 in rise (AF measured across the flats facing the vangs)."""
+    import math
+
+    import pole.connection_case as cc
+    s = cc.SPEC_3PC
+    a = cc.build(s)
+    arm = next(it for it in a.items if it.mark == "A1").world
+    x0 = arm.bounding_box().min.X
+    L_ax = math.hypot(s["arm_len"], s["arm_rise"])
+    for frac in (0.02, 0.5, 0.9):
+        xh = frac * s["arm_len"]
+        exp = s["arm_af"] - (s["arm_af"] - s["arm_af_tip"]) * (xh * L_ax / s["arm_len"]) / L_ax
+        assert abs(_af_at(arm, x0 + xh) - exp) < 0.02
+
+
+def test_arm_rise_drawn_and_dimensioned():
+    """001: the arm centreline rises 6 in over the 42 in horizontal length; the cut end sits
+    flat on the face; a 6 in vertical dimension is drawn at the tip."""
     from build123d import Box, Pos
 
     import pole.connection_case as cc
-    a = cc.build(cc.SPEC_3PC)
+    a = cc.build(cc.SPEC_BENT)
     arm = next(it for it in a.items if it.mark == "A1").world
-    bb = arm.bounding_box()
-    assert abs(bb.size.X - 204.0) < 1e-3
-
-    def width_at(x):
-        return (arm & (Pos(x, 0, 0) * Box(0.02, 60, 60))).bounding_box().size.Y
-    assert abs(width_at(bb.min.X + 0.02) - 22.0) < 0.01
-    assert abs(width_at(bb.max.X - 0.02) - 12.0) < 0.01
+    x0 = arm.bounding_box().min.X
+    xh = 0.9 * 42.0
+    sl = (arm & (Pos(x0 + xh, 0, 0) * Box(0.02, 40, 80))).bounding_box()
+    assert abs((sl.min.Z + sl.max.Z) / 2 - 6.0 * 0.9) < 0.05
+    dims = a.payload()["dims"]
+    assert any(abs(d["a"][0] - d["b"][0]) < 1e-9 and abs(abs(d["b"][2] - d["a"][2]) - 6.0) < 1e-6 for d in dims)
+    assert all(c["ok"] for c in a.checks)

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 
-import pandas as pd
 import streamlit as st
 
 import engine
@@ -66,7 +65,8 @@ with st.sidebar:
                                   format_func=lambda k: (k if k == NONE else "Published sample sheet (reference)"
                                                          if k == "sheet" else BY_KEY[k].label))
     st.divider()
-    st.caption("Style A – Dark Engineering (dark mode).")
+    st.toggle("Light mode", key=style_a.MODE_KEY, help="Style A – Dark Engineering: dark is the default; "
+              "light uses the system's derived light colours.")
 
 page = "Sample sheet" if sample_sel == "sheet" else "Detail"
 sel = sample_sel if sample_sel not in (NONE, "sheet") else pole_sel
@@ -164,8 +164,11 @@ with tab_c:
 with tab_p:
     bom = r["bom"]
     if bom:
-        df = pd.DataFrame(bom)
-        st.dataframe(df, hide_index=True, width="stretch")
+        rows = [{"Mark": p_.get("mark"), "Part": p_.get("name"), "Class": p_.get("cls"), "Qty": p_.get("qty"),
+                 "Length (in)": (f"{p_['length']:.3f}" if p_.get("length") else None),
+                 "Unit wt (lb)": (f"{p_['unit_wt']:,.1f}" if p_.get("unit_wt") else None),
+                 "Total wt (lb)": (f"{p_['total_wt']:,.1f}" if p_.get("total_wt") else None)} for p_ in bom]
+        style_a.data_table(rows, right=("Qty", "Length (in)", "Unit wt (lb)", "Total wt (lb)"))
     else:
         st.info("No parts list for this detail.")
 with tab_f:
