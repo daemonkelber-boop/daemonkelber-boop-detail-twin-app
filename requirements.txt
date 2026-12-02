@@ -1,0 +1,6 @@
+streamlit>=1.50
+build123d>=0.13,<0.14
+numpy>=2
+pandas>=2
+openpyxl>=3.1
+ifcopenshell>=0.8

@@ -1,0 +1,17 @@
+# Style A – Dark Engineering (Design System artifact), dark mode. style_a.py holds the
+# light tokens too: set base = "light" and the light colours below to switch the app.
+[theme]
+base = "dark"
+primaryColor = "#065f46"
+backgroundColor = "#131b2a"
+secondaryBackgroundColor = "#1e293b"
+textColor = "#f1f5f9"
+borderColor = "#2c394b"
+linkColor = "#93c5fd"
+font = "Nunito, Segoe UI, system-ui, sans-serif"
+codeFont = "Roboto Mono, ui-monospace, Consolas, monospace"
+baseRadius = "4px"
+showWidgetBorder = true
+
+[server]
+maxUploadSize = 20
